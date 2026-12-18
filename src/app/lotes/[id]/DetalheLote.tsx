@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import { BarraRetorno, retorno, SeloPago } from "@/components/Retorno";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import { supabase, type LoteResumo } from "@/lib/supabase";
@@ -77,16 +78,20 @@ export function DetalheLote() {
           {perfil?.papel === "admin" && <button className="mt-3 text-sm text-[var(--bad)] underline" onClick={apagar}>Apagar lote</button>}
         </div>
       ) : (
-        <div className="card mt-2">
+        <div className={`card mt-2 ${retorno(l)?.pago ? "border-2 border-[var(--ok)]" : ""}`}>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h1 className="text-lg font-bold">{l.nome}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-bold">{l.nome}</h1>
+                {retorno(l)?.pago && <SeloPago />}
+              </div>
               <div className="text-xs text-[var(--mut)]">
                 {[l.id, l.status, l.leilao, l.evento, l.local, l.data_compra ? dataCurta(l.data_compra) : null].filter(Boolean).join(" · ")}
               </div>
             </div>
             <button className="text-sm underline" onClick={() => setModo("editar")}>Editar</button>
           </div>
+          <BarraRetorno l={l} grande />
           <div className="mt-4 grid grid-cols-3 gap-y-3 text-center text-sm">
             <Info r="Em estoque" v={`${l.em_estoque} / ${l.unidades}`} />
             <Info r="Vendidas" v={String(l.vendidas)} />

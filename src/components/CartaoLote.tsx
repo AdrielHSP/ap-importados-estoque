@@ -1,15 +1,19 @@
 import Link from "next/link";
 import type { LoteResumo } from "@/lib/supabase";
 import { brl } from "@/lib/formato";
+import { BarraRetorno, retorno, SeloPago } from "@/components/Retorno";
 
 export function CartaoLote({ l }: { l: LoteResumo }) {
-  const pct = l.unidades ? Math.round((100 * (l.unidades - l.em_estoque)) / l.unidades) : 0;
+  const pago = retorno(l)?.pago;
   return (
     <li>
-      <Link href={`/lotes/${encodeURIComponent(l.id)}`} className="card block">
+      <Link href={`/lotes/${encodeURIComponent(l.id)}`} className={`card block ${pago ? "border-2 border-[var(--ok)]" : ""}`}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="truncate font-semibold">{l.nome}</div>
+            <div className="flex items-center gap-2">
+              <span className="truncate font-semibold">{l.nome}</span>
+              {pago && <SeloPago />}
+            </div>
             <div className="text-xs text-[var(--mut)]">{l.id} · {l.status}{l.local ? ` · ${l.local}` : ""}</div>
           </div>
           <div className="text-right">
@@ -17,12 +21,9 @@ export function CartaoLote({ l }: { l: LoteResumo }) {
             <div className="text-[11px] text-[var(--mut)]">em estoque</div>
           </div>
         </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--borda)]">
-          <div className="h-full bg-[var(--acc)]" style={{ width: `${pct}%` }} />
-        </div>
-        <div className="mt-1 flex justify-between text-[11px] text-[var(--mut)]">
-          <span>{pct}% saiu</span>
-          <span>Custo {brl(l.custo_total)} · Recebido {brl(l.liquido_recebido)}</span>
+        <BarraRetorno l={l} />
+        <div className="mt-1 text-[11px] text-[var(--mut)]">
+          Custo {brl(l.custo_total)} · Recebido {brl(l.liquido_recebido)} · {l.vendidas} {l.vendidas === 1 ? "vendida" : "vendidas"}
         </div>
       </Link>
     </li>
