@@ -5,11 +5,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/Auth";
 import { supabaseConfigurado } from "@/lib/supabase";
-import { IcBuscar, IcImportar, IcInicio, IcLotes, IcPerfil, Simbolo } from "@/components/Icones";
+import { IcBuscar, IcEstoque, IcImportar, IcInicio, IcLotes, IcPerfil, Simbolo } from "@/components/Icones";
 
 const ABAS = [
   { href: "/", rotulo: "Início", Icone: IcInicio },
   { href: "/lotes", rotulo: "Lotes", Icone: IcLotes },
+  { href: "/estoque", rotulo: "Estoque", Icone: IcEstoque },
   { href: "/produtos", rotulo: "Buscar", Icone: IcBuscar },
   { href: "/importar", rotulo: "Importar", Icone: IcImportar },
 ];
