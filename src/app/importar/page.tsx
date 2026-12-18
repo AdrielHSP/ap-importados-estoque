@@ -197,7 +197,7 @@ export default function Importar() {
         <div className="mt-3 flex flex-wrap gap-2">
           {abas.map((a, i) => (
             <button key={a.nome} onClick={() => trocarAba(i)}
-              className={`chip border px-3 py-1.5 text-sm ${i === aba ? "border-[var(--acc)] bg-[var(--acc)] text-[#1d1a14]" : "border-[var(--borda)]"}`}>
+              className={`chip border px-3 py-1.5 text-sm ${i === aba ? "border-[var(--btn)] bg-[var(--btn)] text-[var(--btn-txt)]" : "border-[var(--borda)]"}`}>
               {a.nome}
             </button>
           ))}

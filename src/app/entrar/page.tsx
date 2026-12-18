@@ -62,7 +62,7 @@ export default function Entrar() {
     <main className="flex flex-1 flex-col items-center justify-center px-6 pb-10 pt-[calc(env(safe-area-inset-top)+2rem)]">
       <div className="mb-8 flex flex-col items-center gap-3 text-center">
         <div className="rounded-3xl bg-[var(--pri)] p-5">
-          <Simbolo className="h-16 w-16 text-[var(--acc)]" />
+          <Simbolo className="h-16 w-16 text-[var(--claro)]" />
         </div>
         <h1 className="text-2xl font-bold">AP IMPORTADOS</h1>
         <p className="-mt-2 text-[var(--mut)]">Estoque e lotes</p>

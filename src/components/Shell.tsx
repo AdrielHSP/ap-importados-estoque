@@ -84,7 +84,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-10 bg-[var(--pri)] text-white pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
           <Link href="/" aria-label="Voltar ao início" className="flex flex-1 items-center gap-3 active:opacity-80">
-            <Simbolo className="h-8 w-8 text-[var(--acc)]" />
+            <Simbolo className="h-8 w-8 text-[var(--claro)]" />
             <div className="leading-tight">
               <div className="text-lg font-bold">AP IMPORTADOS</div>
               <div className="text-xs opacity-80">Estoque e lotes</div>

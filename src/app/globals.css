@@ -1,36 +1,42 @@
 @import "tailwindcss";
 
-/* Paleta Grafite e Âmbar — modo claro */
+/* Paleta Terra (bege e marrom) — modo claro */
 :root {
-  --pri: #1f2a37;
-  --acc: #f2b01e;
-  --acc-txt: #9a6b00;
-  --sec: #2f6f8f;
-  --sec-txt: #245a75;
-  --ok: #1f8a4c;
-  --bad: #c2410c;
-  --bg: #eef0f2;
-  --card: #ffffff;
-  --txt: #111827;
-  --mut: #5b6573;
-  --borda: #d9dde2;
+  --pri: #593e1c;      /* marrom escuro: topo e destaques */
+  --claro: #d9c8b4;    /* bege claro */
+  --acc: #8e7756;      /* caramelo: barras e seleção */
+  --acc-txt: #6b5434;  /* texto de destaque */
+  --btn: #593e1c;
+  --btn-txt: #ffffff;
+  --sec: #8c7961;
+  --sec-txt: #6b5434;
+  --ok: #4f7a3a;
+  --bad: #b4441e;
+  --bg: #efe7dc;
+  --card: #fbf8f4;
+  --txt: #2b1f10;
+  --mut: #76664f;
+  --borda: #d9c8b4;
 }
 
 /* Modo escuro — troca sozinho conforme o celular */
 @media (prefers-color-scheme: dark) {
   :root {
-    --pri: #111827;
-    --acc: #f2b01e;
-    --acc-txt: #f5c451;
-    --sec: #4f9cc2;
-    --sec-txt: #8cc4e0;
-    --ok: #4ade80;
-    --bad: #fb923c;
-    --bg: #0b1017;
-    --card: #182230;
-    --txt: #eef0f2;
-    --mut: #9aa6b4;
-    --borda: #273445;
+    --pri: #3b2912;
+    --claro: #d9c8b4;
+    --acc: #a88f6e;
+    --acc-txt: #d9c8b4;
+    --btn: #d9c8b4;
+    --btn-txt: #2b1f10;
+    --sec: #a88f6e;
+    --sec-txt: #d9c8b4;
+    --ok: #8fbf6f;
+    --bad: #f08a5d;
+    --bg: #1c140b;
+    --card: #2a1f13;
+    --txt: #f2ebe2;
+    --mut: #b5a48d;
+    --borda: #46372a;
   }
 }
 
@@ -44,7 +50,7 @@ html, body {
 @layer components {
   .card { @apply rounded-2xl bg-[var(--card)] p-4 shadow-sm; }
   .titulo-secao { @apply mb-2 mt-5 text-sm font-medium text-[var(--mut)]; }
-  .btn { @apply inline-flex items-center justify-center rounded-full bg-[var(--acc)] px-5 py-2.5 font-semibold text-[#1d1a14] active:opacity-80 disabled:opacity-50; }
+  .btn { @apply inline-flex items-center justify-center rounded-full bg-[var(--btn)] px-5 py-2.5 font-semibold text-[var(--btn-txt)] active:opacity-80 disabled:opacity-50; }
   .btn-sec { @apply inline-flex items-center justify-center rounded-full border border-[var(--borda)] px-5 py-2.5 font-medium active:opacity-80 disabled:opacity-50; }
   .campo { @apply w-full rounded-xl border border-[var(--borda)] bg-[var(--card)] px-4 py-3 text-base outline-none focus:border-[var(--sec)]; }
   .rotulo { @apply mb-1 block text-xs font-medium text-[var(--mut)]; }

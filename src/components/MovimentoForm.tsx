@@ -52,7 +52,7 @@ export function MovimentoForm({ produto, modo, custoUnit, aoSalvar, aoCancelar }
       <div className="flex flex-wrap gap-2">
         {opcoes.map((t) => (
           <button type="button" key={t} onClick={() => setTipo(t)}
-            className={`chip border px-3 py-1.5 text-sm ${tipo === t ? "border-[var(--acc)] bg-[var(--acc)] text-[#1d1a14]" : "border-[var(--borda)]"}`}>
+            className={`chip border px-3 py-1.5 text-sm ${tipo === t ? "border-[var(--btn)] bg-[var(--btn)] text-[var(--btn-txt)]" : "border-[var(--borda)]"}`}>
             {TIPOS[t].rotulo}
           </button>
         ))}
