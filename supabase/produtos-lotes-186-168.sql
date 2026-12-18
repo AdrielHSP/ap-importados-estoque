@@ -1,9 +1,19 @@
 -- =====================================================================
 -- AP IMPORTADOS: produtos dos lotes 186 (Jundiaí, 65 un.) e 168 (Goiânia, 4 un.)
 -- Tirado das planilhas do Google em 18/12/2026. SKU igual à coluna SKU delas.
--- Rode DEPOIS do schema.sql e do dados-iniciais.sql. Pode rodar de novo:
--- SKU que já existe é pulado (não duplica estoque).
+-- Rode DEPOIS do schema.sql. Já cria os 2 lotes se ainda não existirem.
+-- Pode rodar de novo: lote e SKU que já existem são pulados (não duplica estoque).
 -- =====================================================================
+
+-- Lotes
+insert into public.lotes (id, nome, numero, leilao, evento, local, status, data_compra, valor_arremate, taxas, frete, obs) values
+('JUN-186', 'LOTE 186 - JUNDIAÍ-SP', '186', 'Superbid Exchange', 'SB0029346', 'Jundiaí/SP', 'Pago', '2026-12-16', 2356.80, 367.84, 0,
+ 'Pago em 16/12/2026. Total R$ 2.724,64 = lote 2.356,80 + comissão 117,84 + encargos 187,50 + fee 62,50. Frete/retirada ainda não lançado. Itens sem teste e sem garantia.'),
+('GYN-168', 'LOTE 168 - GOIÂNIA-GO', '168', 'Superbid Exchange', 'Evento 799023', 'Goiânia/GO', 'Pago', null, 0, 0, 0,
+ 'Pago. 3 flashes Meike (2 sem caixa) + 1 headset Logitech. Preencher valor do arremate e frete.')
+on conflict (id) do nothing;
+
+-- Produtos + entrada de estoque
 with novos (sku, lote_id, descricao, marca, voltagem, categoria, preco_venda, obs, qtd) as (values
   ('JUN186-001', 'JUN-186', 'Escova Rotativa Britânia BER20PD 1300W', 'Britânia', 'Bivolt', 'Beleza & Saúde', 129.00, '128,65', 1),
   ('JUN186-002', 'JUN-186', 'Escova Secadora Britânia Soft BEC07 Rosa', 'Britânia', 'Bivolt', 'Beleza & Saúde', 98.99, null, 2),
