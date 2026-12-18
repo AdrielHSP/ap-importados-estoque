@@ -56,3 +56,19 @@ cp .env.example .env.local   # preencha com os dados do Supabase
 npm install
 npm run dev
 ```
+
+## Planilha do Google atualizando sozinha
+O que muda no app (baixa, entrada, preço, nome do produto) vai pra planilha do lote em segundos. A planilha vira espelho do app: edite no app, não na planilha.
+
+Colunas atualizadas (achando o produto pelo SKU): Produto, Marca, Voltagem, **Qtd = quanto ainda tem em estoque**, Preço de venda, Categoria, e no fim "Vendidas (app)", "Situação (app)" e "Atualizado (app)". Produto novo no app ganha linha nova antes do total. As fórmulas de faturamento continuam.
+
+Instalar (uma vez só):
+1. Supabase > SQL Editor: rode `supabase/sync-planilha.sql`. No fim ele mostra a **CHAVE**.
+2. Abra uma das planilhas dos lotes > **Extensões > Apps Script**. Apague o que tiver, cole `planilha/sincronizar.gs` e preencha no topo a chave pública do Supabase e a CHAVE. Salve.
+3. Lá em cima escolha a função **instalar** e clique em **Executar**. Autorize com sua conta Google.
+4. **Implantar > Nova implantação** > tipo **App da Web** > Executar como: **Eu** > Quem pode acessar: **Qualquer pessoa** > Implantar. Copie o **URL do app da Web**.
+5. Supabase > SQL Editor:
+   ```sql
+   update public.config set planilha_url = 'COLE_O_URL_AQUI' where id = 1;
+   ```
+Lote novo: cole o link da planilha dele em Lotes > Editar > "Planilha do Google".

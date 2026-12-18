@@ -32,6 +32,7 @@ export type Lote = {
   taxas: number;
   frete: number;
   obs: string | null;
+  planilha_id: string | null;
   criado_em: string;
 };
 

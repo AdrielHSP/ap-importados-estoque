@@ -20,6 +20,7 @@ export function LoteForm({ lote, aoSalvar, aoCancelar }: Props) {
     taxas: lote ? String(lote.taxas ?? "") : "",
     frete: lote ? String(lote.frete ?? "") : "",
     obs: lote?.obs ?? "",
+    planilha: lote?.planilha_id ?? "",
   });
   const [idMexido, setIdMexido] = useState(Boolean(lote));
   const [erro, setErro] = useState("");
@@ -57,6 +58,9 @@ export function LoteForm({ lote, aoSalvar, aoCancelar }: Props) {
       frete: numero(f.frete) ?? 0,
       obs: f.obs.trim() || null,
     };
+    // aceita o link inteiro da planilha ou só o ID (só manda se foi preenchido, pra funcionar mesmo sem o sync-planilha.sql)
+    const pl = f.planilha.trim();
+    if (pl || lote?.planilha_id) Object.assign(dados, { planilha_id: pl.match(/\/d\/([\w-]+)/)?.[1] ?? (pl || null) });
     setSalvando(true);
     const { error } = lote
       ? await supabase.from("lotes").update(dados).eq("id", lote.id)
@@ -119,6 +123,10 @@ export function LoteForm({ lote, aoSalvar, aoCancelar }: Props) {
       <div>
         <label className="rotulo">Observações</label>
         <textarea className="campo" rows={2} value={f.obs} onChange={set("obs")} />
+      </div>
+      <div>
+        <label className="rotulo">Planilha do Google (link) pra atualizar sozinha</label>
+        <input className="campo" value={f.planilha} onChange={set("planilha")} placeholder="https://docs.google.com/spreadsheets/d/..." />
       </div>
       {erro && <p className="text-sm text-[var(--bad)]">{erro}</p>}
       <div className="flex gap-2">
