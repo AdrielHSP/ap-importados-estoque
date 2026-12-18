@@ -18,6 +18,9 @@ export const IcLotes = ({ className }: P) => (
 export const IcEstoque = ({ className }: P) => (
   <svg viewBox="0 0 24 24" className={className} {...base}><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></svg>
 );
+export const IcCaixa = ({ className }: P) => (
+  <svg viewBox="0 0 24 24" className={className} {...base}><rect x="2" y="6" width="20" height="13" rx="2" /><path d="M2 10h20M16 15h2" /><path d="M6 6V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>
+);
 export const IcBuscar = ({ className }: P) => (
   <svg viewBox="0 0 24 24" className={className} {...base}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
 );

@@ -5,13 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/Auth";
 import { supabaseConfigurado } from "@/lib/supabase";
-import { IcBuscar, IcEstoque, IcImportar, IcInicio, IcLotes, IcPerfil, Simbolo } from "@/components/Icones";
+import { IcBuscar, IcCaixa, IcEstoque, IcImportar, IcInicio, IcLotes, IcPerfil, Simbolo } from "@/components/Icones";
 
 const ABAS = [
   { href: "/", rotulo: "Início", Icone: IcInicio },
   { href: "/lotes", rotulo: "Lotes", Icone: IcLotes },
   { href: "/estoque", rotulo: "Estoque", Icone: IcEstoque },
   { href: "/produtos", rotulo: "Buscar", Icone: IcBuscar },
+  { href: "/caixa", rotulo: "Caixa", Icone: IcCaixa, admin: true },
   { href: "/importar", rotulo: "Importar", Icone: IcImportar },
 ];
 
@@ -85,7 +86,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pb-28 pt-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--borda)] bg-[var(--card)] pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex max-w-xl">
-          {ABAS.map(({ href, rotulo, Icone }) => {
+          {ABAS.filter((a) => !("admin" in a) || perfil?.papel === "admin").map(({ href, rotulo, Icone }) => {
             const ativa = href === "/" ? path === "/" : path.startsWith(href);
             return (
               <Link

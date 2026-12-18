@@ -72,3 +72,7 @@ Instalar (uma vez só):
    update public.config set planilha_url = 'COLE_O_URL_AQUI' where id = 1;
    ```
 Lote novo: cole o link da planilha dele em Lotes > Editar > "Planilha do Google".
+
+## Aba Caixa (dinheiro em conta e contas a pagar)
+
+Rode uma vez o arquivo `supabase/caixa.sql` no SQL Editor do Supabase. A aba só aparece pro admin.

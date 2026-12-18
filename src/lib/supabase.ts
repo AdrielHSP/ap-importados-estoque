@@ -87,3 +87,23 @@ export type Movimento = {
 };
 
 export type TipoMov = "entrada" | "venda_ml" | "venda_direta" | "defeito" | "devolucao" | "uso_proprio" | "ajuste";
+
+export type ContaBanco = {
+  id: string;
+  nome: string;
+  saldo: number;
+  atualizado_em: string;
+  criado_em: string;
+};
+
+export type ContaPagar = {
+  id: string;
+  descricao: string;
+  valor: number;
+  vencimento: string | null;
+  paga: boolean;
+  paga_em: string | null;
+  conta_id: string | null;
+  obs: string | null;
+  criado_em: string;
+};

@@ -1,0 +1,245 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { supabase, type ContaBanco, type ContaPagar } from "@/lib/supabase";
+import { useAuth } from "@/components/Auth";
+import { brl, dataCurta, numero } from "@/lib/formato";
+
+const hoje = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no fuso local
+const diasAte = (d: string) => Math.round((new Date(d + "T12:00").getTime() - new Date(hoje() + "T12:00").getTime()) / 86400000);
+
+function prazo(c: ContaPagar) {
+  if (!c.vencimento) return { txt: "Sem vencimento", cor: "text-[var(--mut)]" };
+  const d = diasAte(c.vencimento);
+  if (d < 0) return { txt: `Venceu ${dataCurta(c.vencimento)} (${-d} dia${d === -1 ? "" : "s"})`, cor: "text-[var(--bad)] font-semibold" };
+  if (d === 0) return { txt: "Vence hoje", cor: "text-[var(--bad)] font-semibold" };
+  if (d <= 7) return { txt: `Vence ${dataCurta(c.vencimento)} (em ${d} dia${d === 1 ? "" : "s"})`, cor: "text-[var(--acc-txt)] font-semibold" };
+  return { txt: `Vence ${dataCurta(c.vencimento)}`, cor: "text-[var(--mut)]" };
+}
+
+export default function Caixa() {
+  const { perfil } = useAuth();
+  const [contas, setContas] = useState<ContaBanco[] | null>(null);
+  const [pagar, setPagar] = useState<ContaPagar[]>([]);
+  const [erro, setErro] = useState("");
+  const [novaConta, setNovaConta] = useState(false);
+  const [novaPagar, setNovaPagar] = useState(false);
+  const [editando, setEditando] = useState<string | null>(null);
+  const [pagando, setPagando] = useState<string | null>(null);
+  const [verPagas, setVerPagas] = useState(false);
+
+  const carregar = useCallback(async () => {
+    const [a, b] = await Promise.all([
+      supabase.from("contas_banco").select("*").order("criado_em"),
+      supabase.from("contas_pagar").select("*").order("vencimento", { nullsFirst: false }).order("criado_em"),
+    ]);
+    if (a.error) setErro(a.error.message.includes("contas_banco") ? "Falta rodar o arquivo supabase/caixa.sql no Supabase." : a.error.message);
+    setContas((a.data as ContaBanco[]) ?? []);
+    setPagar((b.data as ContaPagar[]) ?? []);
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  if (perfil && perfil.papel !== "admin") return <div className="card">Só o admin vê o caixa.</div>;
+
+  const emConta = (contas ?? []).reduce((s, c) => s + Number(c.saldo), 0);
+  const abertas = pagar.filter((c) => !c.paga);
+  const pagas = pagar.filter((c) => c.paga).sort((x, y) => (y.paga_em ?? "").localeCompare(x.paga_em ?? ""));
+  const aPagar = abertas.reduce((s, c) => s + Number(c.valor), 0);
+  const vencidas = abertas.filter((c) => c.vencimento && diasAte(c.vencimento) <= 0);
+  const sobra = emConta - aPagar;
+
+  async function rodar(p: PromiseLike<{ error: { message: string } | null }>) {
+    const { error } = await p;
+    if (error) setErro(error.message); else { setErro(""); await carregar(); }
+    return !error;
+  }
+
+  return (
+    <div>
+      <h1 className="text-xl font-bold">Caixa</h1>
+      {erro && <p className="mt-2 rounded-xl bg-[var(--bad)]/10 p-3 text-sm text-[var(--bad)]">{erro}</p>}
+
+      <div className="card mt-3 bg-[var(--pri)] text-white">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <div className="text-xs opacity-80">Dinheiro em conta</div>
+            <div className="mt-1 text-2xl font-bold">{brl(emConta)}</div>
+          </div>
+          <div>
+            <div className="text-xs opacity-80">Contas a pagar</div>
+            <div className="mt-1 text-2xl font-bold">{brl(aPagar)}</div>
+          </div>
+        </div>
+        <div className="mt-3 border-t border-white/20 pt-2 text-sm">
+          {sobra >= 0 ? "Sobra depois de pagar tudo: " : "Falta pra pagar tudo: "}
+          <b className={sobra >= 0 ? "text-[#86efac]" : "text-[#fdba74]"}>{brl(Math.abs(sobra))}</b>
+        </div>
+      </div>
+      {vencidas.length > 0 && (
+        <p className="mt-2 text-sm font-semibold text-[var(--bad)]">⚠️ {vencidas.length} conta(s) vencendo hoje ou atrasada(s): {brl(vencidas.reduce((s, c) => s + Number(c.valor), 0))}</p>
+      )}
+
+      {/* Dinheiro em conta */}
+      <div className="mt-5 flex items-center justify-between">
+        <h2 className="font-semibold">Dinheiro em conta</h2>
+        <button className="text-sm font-semibold text-[var(--acc-txt)]" onClick={() => setNovaConta(!novaConta)}>{novaConta ? "Cancelar" : "+ Conta"}</button>
+      </div>
+      {novaConta && (
+        <FormConta aoSalvar={async (nome, saldo) => { if (await rodar(supabase.from("contas_banco").insert({ nome, saldo }))) setNovaConta(false); }} />
+      )}
+      {contas && contas.length === 0 && !novaConta && (
+        <div className="card mt-2 text-sm text-[var(--mut)]">Cadastre onde seu dinheiro fica (ex.: Mercado Pago, Nubank, dinheiro vivo) e o saldo de cada um.</div>
+      )}
+      {contas && contas.length > 0 && (
+        <ul className="card mt-2 divide-y divide-[var(--borda)] p-0">
+          {contas.map((c) => (
+            <li key={c.id} className="px-4 py-3">
+              {editando === c.id ? (
+                <FormConta conta={c}
+                  aoSalvar={async (nome, saldo) => { if (await rodar(supabase.from("contas_banco").update({ nome, saldo, atualizado_em: new Date().toISOString() }).eq("id", c.id))) setEditando(null); }}
+                  aoApagar={async () => { if (confirm(`Apagar a conta ${c.nome}?`) && await rodar(supabase.from("contas_banco").delete().eq("id", c.id))) setEditando(null); }}
+                  aoCancelar={() => setEditando(null)} />
+              ) : (
+                <button className="flex w-full items-center justify-between gap-2 text-left" onClick={() => setEditando(c.id)}>
+                  <span>
+                    <span className="block font-medium">{c.nome}</span>
+                    <span className="text-xs text-[var(--mut)]">✏️ Atualizado {dataCurta(c.atualizado_em)}</span>
+                  </span>
+                  <span className={`font-bold ${Number(c.saldo) < 0 ? "text-[var(--bad)]" : ""}`}>{brl(Number(c.saldo))}</span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Contas a pagar */}
+      <div className="mt-5 flex items-center justify-between">
+        <h2 className="font-semibold">Contas a pagar</h2>
+        <button className="text-sm font-semibold text-[var(--acc-txt)]" onClick={() => setNovaPagar(!novaPagar)}>{novaPagar ? "Cancelar" : "+ Conta a pagar"}</button>
+      </div>
+      {novaPagar && (
+        <FormPagar aoSalvar={async (d) => { if (await rodar(supabase.from("contas_pagar").insert(d))) setNovaPagar(false); }} />
+      )}
+      {abertas.length === 0 && !novaPagar ? (
+        <div className="card mt-2 text-sm text-[var(--mut)]">Nada pra pagar. 🎉</div>
+      ) : abertas.length > 0 && (
+        <ul className="card mt-2 divide-y divide-[var(--borda)] p-0">
+          {abertas.map((c) => {
+            const pz = prazo(c);
+            return (
+              <li key={c.id} className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium">{c.descricao}</div>
+                    <div className={`text-xs ${pz.cor}`}>{pz.txt}</div>
+                    {c.obs && <div className="text-xs text-[var(--mut)]">{c.obs}</div>}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="font-bold">{brl(Number(c.valor))}</div>
+                    {pagando !== c.id && (
+                      <button className="chip mt-1 border border-[var(--borda)] px-3 py-1 text-sm" onClick={() => setPagando(c.id)}>Paguei</button>
+                    )}
+                  </div>
+                </div>
+                {pagando === c.id && (
+                  <Pagamento contas={contas ?? []} valor={Number(c.valor)}
+                    aoConfirmar={async (conta) => { if (await rodar(supabase.rpc("pagar_conta", { p_id: c.id, p_conta: conta, p_paga: true }))) setPagando(null); }}
+                    aoApagar={async () => { if (confirm(`Apagar "${c.descricao}"?`) && await rodar(supabase.from("contas_pagar").delete().eq("id", c.id))) setPagando(null); }}
+                    aoCancelar={() => setPagando(null)} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {pagas.length > 0 && (
+        <>
+          <button className="mt-4 text-sm text-[var(--mut)] underline" onClick={() => setVerPagas(!verPagas)}>
+            {verPagas ? "Esconder" : "Ver"} {pagas.length} conta(s) paga(s)
+          </button>
+          {verPagas && (
+            <ul className="card mt-2 divide-y divide-[var(--borda)] p-0">
+              {pagas.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-2 px-4 py-3 text-sm">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[var(--mut)] line-through">{c.descricao}</span>
+                    <span className="text-xs text-[var(--mut)]">
+                      Paga {dataCurta(c.paga_em)}{c.conta_id ? ` · saiu de ${(contas ?? []).find((k) => k.id === c.conta_id)?.nome ?? "conta apagada"}` : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-semibold">{brl(Number(c.valor))}</span>
+                    <button className="text-xs underline" onClick={() => rodar(supabase.rpc("pagar_conta", { p_id: c.id, p_conta: null, p_paga: false }))}>Desfazer</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function FormConta({ conta, aoSalvar, aoApagar, aoCancelar }: {
+  conta?: ContaBanco; aoSalvar: (nome: string, saldo: number) => void; aoApagar?: () => void; aoCancelar?: () => void;
+}) {
+  const [nome, setNome] = useState(conta?.nome ?? "");
+  const [saldo, setSaldo] = useState(conta ? String(conta.saldo).replace(".", ",") : "");
+  return (
+    <form className={conta ? "" : "card mt-2"} onSubmit={(e) => { e.preventDefault(); if (nome.trim()) aoSalvar(nome.trim(), numero(saldo) ?? 0); }}>
+      <div className="grid grid-cols-2 gap-2">
+        <input className="campo" placeholder="Nome (ex.: Mercado Pago)" value={nome} onChange={(e) => setNome(e.target.value)} required />
+        <input className="campo" inputMode="decimal" placeholder="Saldo R$" value={saldo} onChange={(e) => setSaldo(e.target.value)} autoFocus={Boolean(conta)} />
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <button className="btn py-2">Salvar</button>
+        {aoCancelar && <button type="button" className="btn-sec py-2" onClick={aoCancelar}>Cancelar</button>}
+        {aoApagar && <button type="button" className="ml-auto text-sm text-[var(--bad)] underline" onClick={aoApagar}>Apagar</button>}
+      </div>
+    </form>
+  );
+}
+
+function FormPagar({ aoSalvar }: { aoSalvar: (d: { descricao: string; valor: number; vencimento: string | null; obs: string | null }) => void }) {
+  const [f, setF] = useState({ descricao: "", valor: "", vencimento: "", obs: "" });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <form className="card mt-2 flex flex-col gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      const valor = numero(f.valor);
+      if (!f.descricao.trim() || !valor) return;
+      aoSalvar({ descricao: f.descricao.trim(), valor, vencimento: f.vencimento || null, obs: f.obs.trim() || null });
+    }}>
+      <input className="campo" placeholder="O que é (ex.: Frete lote 186)" value={f.descricao} onChange={set("descricao")} required />
+      <div className="grid grid-cols-2 gap-2">
+        <input className="campo" inputMode="decimal" placeholder="Valor R$" value={f.valor} onChange={set("valor")} required />
+        <input className="campo" type="date" value={f.vencimento} onChange={set("vencimento")} aria-label="Vencimento" />
+      </div>
+      <input className="campo" placeholder="Obs. (opcional)" value={f.obs} onChange={set("obs")} />
+      <button className="btn">Salvar</button>
+    </form>
+  );
+}
+
+function Pagamento({ contas, valor, aoConfirmar, aoApagar, aoCancelar }: {
+  contas: ContaBanco[]; valor: number; aoConfirmar: (conta: string | null) => void; aoApagar: () => void; aoCancelar: () => void;
+}) {
+  const [conta, setConta] = useState(contas[0]?.id ?? "");
+  return (
+    <div className="mt-2 rounded-xl bg-[var(--borda)]/40 p-3">
+      <label className="text-xs text-[var(--mut)]">Saiu de qual conta?</label>
+      <select className="campo mt-1" value={conta} onChange={(e) => setConta(e.target.value)}>
+        {contas.map((k) => <option key={k.id} value={k.id}>{k.nome} ({brl(Number(k.saldo))} → {brl(Number(k.saldo) - valor)})</option>)}
+        <option value="">Não descontar de nenhuma</option>
+      </select>
+      <div className="mt-2 flex items-center gap-2">
+        <button className="btn py-2" onClick={() => aoConfirmar(conta || null)}>Confirmar</button>
+        <button className="btn-sec py-2" onClick={aoCancelar}>Cancelar</button>
+        <button className="ml-auto text-sm text-[var(--bad)] underline" onClick={aoApagar}>Apagar</button>
+      </div>
+    </div>
+  );
+}
