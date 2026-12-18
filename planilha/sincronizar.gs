@@ -60,7 +60,7 @@ function buscarDados() {
   const resp = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/planilha_dados', {
     method: 'post',
     contentType: 'application/json',
-    headers: { apikey: SUPABASE_CHAVE_PUBLICA, Authorization: 'Bearer ' + SUPABASE_CHAVE_PUBLICA },
+    headers: { apikey: SUPABASE_CHAVE_PUBLICA },
     payload: JSON.stringify({ p_chave: CHAVE_PLANILHA }),
     muteHttpExceptions: true,
   });
