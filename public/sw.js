@@ -8,8 +8,8 @@ self.addEventListener("push", (e) => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { titulo: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.titulo || "AP IMPORTADOS", {
     body: d.corpo || "",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/icon-192-v2.png",
+    badge: "/icon-192-v2.png",
     tag: d.tag,
     data: { url: d.url || "/avisos" },
   }));

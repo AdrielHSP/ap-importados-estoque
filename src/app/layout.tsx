@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Controle de estoque dos lotes: entrada, baixa e busca",
   applicationName: "AP Importados",
   appleWebApp: { capable: true, title: "AP Importados", statusBarStyle: "black-translucent" },
-  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  icons: { icon: "/icon-192-v2.png", apple: "/apple-touch-icon-v2.png" },
   formatDetection: { telephone: false },
 };
 
