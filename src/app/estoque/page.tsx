@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase, type LoteResumo } from "@/lib/supabase";
-import { brl, casa } from "@/lib/formato";
+import { brl, casa, naoChegou } from "@/lib/formato";
 import { liquido, useTaxaML } from "@/lib/dados";
 import { ListaProdutos, type ProdutoComLote } from "@/components/ListaProdutos";
 
@@ -42,7 +42,9 @@ export default function EstoqueGeral() {
   }, []);
 
   const custoUnit = useMemo(() => new Map(lotes.map((l) => [l.id, Number(l.custo_unit ?? 0)])), [lotes]);
-  const geral = useMemo(() => somar(itens ?? [], custoUnit), [itens, custoUnit]);
+  const longe = useMemo(() => new Set(lotes.filter(naoChegou).map((l) => l.id)), [lotes]);
+  const geral = useMemo(() => somar((itens ?? []).filter((p) => !p.lote_id || !longe.has(p.lote_id)), custoUnit), [itens, custoUnit, longe]);
+  const caminho = useMemo(() => somar((itens ?? []).filter((p) => p.lote_id && longe.has(p.lote_id)), custoUnit), [itens, custoUnit, longe]);
   const porLote = useMemo(
     () => lotes
       .map((l) => ({ l, t: somar((itens ?? []).filter((p) => p.lote_id === l.id), custoUnit) }))
@@ -78,6 +80,11 @@ export default function EstoqueGeral() {
           <div className="mt-1 text-lg font-bold">{brl(geral.custo)}</div>
         </div>
       </div>
+      {caminho.unidades > 0 && (
+        <div className="card mt-3 border-2 border-dashed border-[var(--acc)] text-sm">
+          🚚 <b>{brl(caminho.venda)}</b> ainda a caminho ({caminho.unidades} un.). Entra no total quando o lote chegar.
+        </div>
+      )}
       {geral.semPreco > 0 && (
         <p className="mt-2 text-xs text-[var(--bad)]">{geral.semPreco} un. sem preço de venda não entram no total.</p>
       )}
@@ -87,7 +94,7 @@ export default function EstoqueGeral() {
           {porLote.map(({ l, t }) => (
             <li key={l.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
               <span className="min-w-0">
-                <span className="block truncate font-medium">{l.nome}</span>
+                <span className="block truncate font-medium">{naoChegou(l) ? "🚚 " : ""}{l.nome}</span>
                 <span className="text-xs text-[var(--mut)]">{t.unidades} un.</span>
               </span>
               <span className="shrink-0 font-semibold">{brl(t.venda)}</span>

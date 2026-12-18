@@ -33,6 +33,8 @@ export type Lote = {
   frete: number;
   obs: string | null;
   planilha_id: string | null;
+  previsao_chegada?: string | null;
+  rastreio?: string | null;
   criado_em: string;
 };
 

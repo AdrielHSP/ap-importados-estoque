@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import { supabase, type LoteResumo, type Movimento, type Produto } from "@/lib/supabase";
-import { brl, dataHora, semAnuncio, TIPOS } from "@/lib/formato";
+import { brl, dataHora, naoChegou, semAnuncio, TIPOS } from "@/lib/formato";
 import { CartaoLote } from "@/components/CartaoLote";
 
 type MovComProduto = Movimento & { produtos: Pick<Produto, "id" | "descricao" | "sku"> | null };
@@ -31,7 +31,9 @@ export default function Inicio() {
       .then(({ data }) => setSemAnun((data ?? []).filter(semAnuncio).length));
   }, []);
 
-  const ativos = (lotes ?? []).filter((l) => l.status !== "Encerrado" && l.status !== "Avaliando");
+  const todosAtivos = (lotes ?? []).filter((l) => l.status !== "Encerrado" && l.status !== "Avaliando");
+  const aCaminho = todosAtivos.filter(naoChegou);
+  const ativos = todosAtivos.filter((l) => !naoChegou(l));
   const soma = (f: (l: LoteResumo) => number) => ativos.reduce((t, l) => t + Number(f(l) || 0), 0);
   const primeiroNome = perfil?.nome?.split(" ")[0] || "";
 
@@ -65,6 +67,13 @@ export default function Inicio() {
       <Link href="/produtos" className="card mt-3 flex items-center gap-3 text-[var(--mut)]">
         <span className="text-lg">🔎</span> Buscar produto pra dar baixa…
       </Link>
+
+      {aCaminho.length > 0 && (
+        <>
+          <h2 className="titulo-secao">🚚 Ainda não chegaram</h2>
+          <ul className="flex flex-col gap-2">{aCaminho.map((l) => <CartaoLote key={l.id} l={l} />)}</ul>
+        </>
+      )}
 
       <h2 className="titulo-secao">Lotes ativos</h2>
       {lotes === null ? null : ativos.length === 0 ? (

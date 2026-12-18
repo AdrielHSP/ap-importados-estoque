@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase, type LoteResumo } from "@/lib/supabase";
-import { casa } from "@/lib/formato";
+import { casa, naoChegou } from "@/lib/formato";
 import { CartaoLote } from "@/components/CartaoLote";
 import { LoteForm } from "@/components/LoteForm";
 
@@ -23,6 +23,8 @@ export default function Lotes() {
     .filter((l) => mostrarEncerrados || busca || l.status !== "Encerrado")
     .filter((l) => casa(busca, l.nome, l.id, l.numero, l.local, l.evento, l.leilao));
   const encerrados = (lotes ?? []).filter((l) => l.status === "Encerrado").length;
+  const aCaminho = lista.filter(naoChegou);
+  const chegaram = lista.filter((l) => !naoChegou(l));
 
   return (
     <div>
@@ -43,9 +45,18 @@ export default function Lotes() {
       {lotes === null ? null : lista.length === 0 ? (
         <div className="card mt-3 text-sm text-[var(--mut)]">{busca ? "Nenhum lote com esse nome." : "Nenhum lote ainda."}</div>
       ) : (
-        <ul className="mt-3 flex flex-col gap-2">
-          {lista.map((l) => <CartaoLote key={l.id} l={l} />)}
-        </ul>
+        <>
+          {aCaminho.length > 0 && (
+            <>
+              <h2 className="titulo-secao">🚚 Ainda não chegaram ({aCaminho.length})</h2>
+              <ul className="flex flex-col gap-2">{aCaminho.map((l) => <CartaoLote key={l.id} l={l} />)}</ul>
+              {chegaram.length > 0 && <h2 className="titulo-secao">Já chegaram</h2>}
+            </>
+          )}
+          <ul className={`flex flex-col gap-2 ${aCaminho.length ? "" : "mt-3"}`}>
+            {chegaram.map((l) => <CartaoLote key={l.id} l={l} />)}
+          </ul>
+        </>
       )}
 
       {encerrados > 0 && !busca && (

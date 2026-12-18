@@ -5,7 +5,7 @@ import { BarraRetorno, retorno, SeloPago } from "@/components/Retorno";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import { supabase, type LoteResumo } from "@/lib/supabase";
-import { brl, casa, dataCurta } from "@/lib/formato";
+import { brl, casa, dataCurta, linkRastreio, naoChegou, previsao } from "@/lib/formato";
 import { baixarCSV, liquido, useTaxaML } from "@/lib/dados";
 import { ListaProdutos, type ProdutoComLote } from "@/components/ListaProdutos";
 import { LoteForm } from "@/components/LoteForm";
@@ -91,6 +91,21 @@ export function DetalheLote() {
             </div>
             <button className="text-sm underline" onClick={() => setModo("editar")}>Editar</button>
           </div>
+          {naoChegou(l) && (
+            <div className="mt-3 rounded-xl border-2 border-dashed border-[var(--acc)] p-3 text-sm">
+              <div className="font-bold">🚚 {l.status}</div>
+              <div className={previsao(l.previsao_chegada).atrasado ? "font-semibold text-[var(--bad)]" : "text-[var(--mut)]"}>{previsao(l.previsao_chegada).txt}</div>
+              {l.rastreio && (
+                <div className="mt-1">Rastreio: {linkRastreio(l.rastreio)
+                  ? <a className="font-medium underline" href={linkRastreio(l.rastreio)!} target="_blank" rel="noreferrer">{l.rastreio}</a>
+                  : l.rastreio}</div>
+              )}
+              <button className="btn mt-2 w-full py-2" onClick={async () => {
+                await supabase.from("lotes").update({ status: "Em venda" }).eq("id", l.id);
+                carregar();
+              }}>✓ Chegou! Marcar como “Em venda”</button>
+            </div>
+          )}
           <BarraRetorno l={l} grande />
           <div className="mt-4 grid grid-cols-3 gap-y-3 text-center text-sm">
             <Info r="Em estoque" v={`${l.em_estoque} / ${l.unidades}`} />

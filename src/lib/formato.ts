@@ -37,7 +37,27 @@ export const TIPOS: Record<TipoMov, { rotulo: string; sinal: 1 | -1; venda?: boo
   ajuste: { rotulo: "Ajuste de contagem", sinal: -1 },
 };
 
-export const STATUS_LOTE = ["Avaliando", "Lance dado", "Arrematado", "Pago", "Retirado", "Em venda", "Encerrado"];
+export const STATUS_LOTE = ["Avaliando", "Lance dado", "Arrematado", "Pago", "Aguardando retirada", "A caminho", "Retirado", "Em venda", "Encerrado"];
+export const NAO_CHEGOU = ["Aguardando retirada", "A caminho"];
+export const naoChegou = (l: { status: string }) => NAO_CHEGOU.includes(l.status);
+
+// "Chega hoje", "Chega em 3 dias (22/12)", "Atrasado 2 dias"
+// Link de rastreio: código dos Correios vira link pro site deles
+export function linkRastreio(r: string | null | undefined) {
+  const cod = r?.toUpperCase().match(/\b[A-Z]{2}\d{9}BR\b/)?.[0];
+  return cod ? `https://rastreamento.correios.com.br/app/index.php?objetos=${cod}` : /^https?:/.test(r ?? "") ? r! : null;
+}
+
+export function previsao(d: string | null | undefined) {
+  if (!d) return { txt: "Sem previsão de chegada", atrasado: false };
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  const dias = Math.round((new Date(d + "T12:00").getTime() - new Date(hoje + "T12:00").getTime()) / 86400000);
+  const dm = d.slice(5, 10).split("-").reverse().join("/");
+  if (dias < 0) return { txt: `Atrasado ${-dias} dia${dias === -1 ? "" : "s"} (previsão ${dm})`, atrasado: true };
+  if (dias === 0) return { txt: "Chega hoje", atrasado: false };
+  if (dias === 1) return { txt: `Chega amanhã (${dm})`, atrasado: false };
+  return { txt: `Chega em ${dias} dias (${dm})`, atrasado: false };
+}
 export const STATUS_PRODUTO = ["Em estoque", "Testado", "Anunciado", "Esgotado"];
 export const CONDICOES = ["Novo", "Novo sem caixa", "Caixa avariada", "Não testado", "Testado OK", "Usado", "Incompleto", "Com defeito"];
 export const VOLTAGENS = ["110V", "220V", "Bivolt", "Bateria/USB", "Não informado"];

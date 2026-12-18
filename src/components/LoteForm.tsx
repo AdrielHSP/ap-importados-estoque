@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { supabase, type Lote } from "@/lib/supabase";
-import { numero, STATUS_LOTE, sugerirCodigo } from "@/lib/formato";
+import { naoChegou, numero, STATUS_LOTE, sugerirCodigo } from "@/lib/formato";
 
 type Props = { lote?: Lote; aoSalvar: (id: string) => void; aoCancelar?: () => void };
 
@@ -21,6 +21,8 @@ export function LoteForm({ lote, aoSalvar, aoCancelar }: Props) {
     frete: lote ? String(lote.frete ?? "") : "",
     obs: lote?.obs ?? "",
     planilha: lote?.planilha_id ?? "",
+    previsao_chegada: lote?.previsao_chegada ?? "",
+    rastreio: lote?.rastreio ?? "",
   });
   const [idMexido, setIdMexido] = useState(Boolean(lote));
   const [erro, setErro] = useState("");
@@ -61,12 +63,15 @@ export function LoteForm({ lote, aoSalvar, aoCancelar }: Props) {
     // aceita o link inteiro da planilha ou só o ID (só manda se foi preenchido, pra funcionar mesmo sem o sync-planilha.sql)
     const pl = f.planilha.trim();
     if (pl || lote?.planilha_id) Object.assign(dados, { planilha_id: pl.match(/\/d\/([\w-]+)/)?.[1] ?? (pl || null) });
+    // previsão e rastreio: só manda se usou (funciona mesmo antes de rodar o lotes-a-caminho.sql)
+    if (f.previsao_chegada || f.rastreio.trim() || lote?.previsao_chegada || lote?.rastreio)
+      Object.assign(dados, { previsao_chegada: f.previsao_chegada || null, rastreio: f.rastreio.trim() || null });
     setSalvando(true);
     const { error } = lote
       ? await supabase.from("lotes").update(dados).eq("id", lote.id)
       : await supabase.from("lotes").insert(dados);
     setSalvando(false);
-    if (error) return setErro(error.code === "23505" ? `Já existe um lote com o código ${id}.` : "Não deu pra salvar. Tenta de novo.");
+    if (error) return setErro(error.code === "23505" ? `Já existe um lote com o código ${id}.` : error.code === "PGRST204" ? "Falta rodar o lotes-a-caminho.sql no Supabase." : "Não deu pra salvar. Tenta de novo.");
     aoSalvar(id);
   }
 
@@ -103,6 +108,18 @@ export function LoteForm({ lote, aoSalvar, aoCancelar }: Props) {
             {STATUS_LOTE.map((s) => <option key={s}>{s}</option>)}
           </select>
         </div>
+        {naoChegou(f) && (
+          <>
+            <div>
+              <label className="rotulo">Previsão de chegada</label>
+              <input className="campo" type="date" value={f.previsao_chegada} onChange={set("previsao_chegada")} />
+            </div>
+            <div>
+              <label className="rotulo">Rastreio / transportadora</label>
+              <input className="campo" value={f.rastreio} onChange={set("rastreio")} placeholder="Código ou quem traz" />
+            </div>
+          </>
+        )}
         <div>
           <label className="rotulo">Data da compra</label>
           <input className="campo" type="date" value={f.data_compra} onChange={set("data_compra")} />
