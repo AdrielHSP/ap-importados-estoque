@@ -2,7 +2,6 @@
 -- Pode rodar mais de uma vez.
 
 create extension if not exists pg_net with schema extensions;
-create extension if not exists pg_cron;
 
 -- ===== Encalhados: desde quando cada produto está parado =====
 drop view if exists public.produtos_giro;
@@ -106,7 +105,12 @@ create trigger avisos_contas after insert or update on public.contas_pagar
   for each statement execute function public.trg_avisos_contas();
 
 -- Todo dia às 8h (Brasília)
-select cron.schedule('avisos-contas', '0 11 * * *', $$select public.gerar_avisos_contas()$$);
+do $cron$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('avisos-contas', '0 11 * * *', 'select public.gerar_avisos_contas()');
+exception when others then
+  raise notice 'pg_cron indisponível: ative em Database > Extensions e rode de novo';
+end $cron$;
 
 -- Cada aviso novo vira notificação no celular (o app em /api/push manda)
 create or replace function public.enviar_push() returns trigger
