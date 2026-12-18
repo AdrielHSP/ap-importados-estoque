@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/Auth";
-import { supabaseConfigurado } from "@/lib/supabase";
-import { IcBuscar, IcCaixa, IcEstoque, IcImportar, IcInicio, IcLotes, IcPerfil, Simbolo } from "@/components/Icones";
+import { supabase, supabaseConfigurado } from "@/lib/supabase";
+import { IcBuscar, IcCaixa, IcEstoque, IcImportar, IcInicio, IcLotes, IcPerfil, IcSino, Simbolo } from "@/components/Icones";
 
 const ABAS = [
   { href: "/", rotulo: "Início", Icone: IcInicio },
@@ -31,6 +31,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const publica = PUBLICAS.includes(path);
+  const [naoLidos, setNaoLidos] = useState(0);
+  const admin = perfil?.ativo && perfil.papel === "admin";
+
+  useEffect(() => {
+    if (!admin) return;
+    const contar = () => supabase.from("avisos").select("id", { count: "exact", head: true }).eq("lido", false)
+      .then(({ count }) => setNaoLidos(count ?? 0));
+    contar();
+    const zerar = () => setNaoLidos(0);
+    window.addEventListener("avisos-lidos", zerar);
+    return () => window.removeEventListener("avisos-lidos", zerar);
+  }, [admin, path]);
 
   useEffect(() => {
     if (!carregando && !session && !publica) router.replace("/entrar");
@@ -78,6 +90,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="text-xs opacity-80">Estoque e lotes</div>
             </div>
           </Link>
+          {admin && (
+            <Link href="/avisos" aria-label="Avisos" className="relative rounded-full p-2 hover:bg-white/10">
+              <IcSino className="h-6 w-6" />
+              {naoLidos > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold">
+                  {naoLidos > 9 ? "9+" : naoLidos}
+                </span>
+              )}
+            </Link>
+          )}
           <Link href="/perfil" aria-label="Perfil" className="rounded-full p-2 hover:bg-white/10">
             <IcPerfil className="h-6 w-6" />
           </Link>

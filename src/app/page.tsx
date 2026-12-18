@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import { supabase, type LoteResumo, type Movimento, type Produto } from "@/lib/supabase";
-import { brl, dataHora, TIPOS } from "@/lib/formato";
+import { brl, dataHora, semAnuncio, TIPOS } from "@/lib/formato";
 import { CartaoLote } from "@/components/CartaoLote";
 
 type MovComProduto = Movimento & { produtos: Pick<Produto, "id" | "descricao" | "sku"> | null };
@@ -14,6 +14,7 @@ export default function Inicio() {
   const [lotes, setLotes] = useState<LoteResumo[] | null>(null);
   const [movs, setMovs] = useState<MovComProduto[] | null>(null);
   const [pendentes, setPendentes] = useState(0);
+  const [semAnun, setSemAnun] = useState<number | null>(null);
 
   useEffect(() => {
     if (perfil?.papel === "admin")
@@ -26,6 +27,8 @@ export default function Inicio() {
       .then(({ data }) => setLotes((data as LoteResumo[]) ?? []));
     supabase.from("movimentos").select("*, produtos(id, descricao, sku)").order("criado_em", { ascending: false }).limit(8)
       .then(({ data }) => setMovs((data as MovComProduto[]) ?? []));
+    supabase.from("produtos").select("qtd_atual, anuncio, status").gt("qtd_atual", 0)
+      .then(({ data }) => setSemAnun((data ?? []).filter(semAnuncio).length));
   }, []);
 
   const ativos = (lotes ?? []).filter((l) => l.status !== "Encerrado" && l.status !== "Avaliando");
@@ -49,6 +52,14 @@ export default function Inicio() {
         <Numero rotulo="Líquido recebido" valor={lotes ? brl(soma((l) => l.liquido_recebido)) : "…"} />
         <Numero rotulo="Lucro realizado" valor={lotes ? brl(soma((l) => l.lucro_realizado)) : "…"} />
         <Numero rotulo="Líquido a receber (est.)" valor={lotes ? brl(soma((l) => l.liquido_estimado_estoque)) : "…"} />
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+        <Link href="/painel#mes" className="card p-3"><div className="text-xl">📊</div>Resumo do mês</Link>
+        <Link href="/painel#encalhados" className="card p-3"><div className="text-xl">🐢</div>Encalhados</Link>
+        <Link href="/painel#anuncio" className={`card p-3 ${semAnun ? "border-2 border-[var(--bad)] text-[var(--bad)]" : ""}`}>
+          <div className="text-xl font-bold">{semAnun ?? "…"}</div>Sem anúncio
+        </Link>
       </div>
 
       <Link href="/produtos" className="card mt-3 flex items-center gap-3 text-[var(--mut)]">

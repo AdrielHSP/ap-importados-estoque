@@ -49,3 +49,7 @@ export function sugerirCodigo(nome: string) {
   const sigla = resto.slice(0, 3).toUpperCase();
   return [sigla, num].filter(Boolean).join("-") || "LOTE";
 }
+
+// Produto com estoque que ainda não tem anúncio no ML (sem MLB/link e não marcado como "Anunciado").
+export const semAnuncio = (p: { qtd_atual: number; anuncio: string | null; status: string }) =>
+  p.qtd_atual > 0 && !p.anuncio?.trim() && p.status !== "Anunciado";

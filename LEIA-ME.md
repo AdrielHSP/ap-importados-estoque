@@ -76,3 +76,11 @@ Lote novo: cole o link da planilha dele em Lotes > Editar > "Planilha do Google"
 ## Aba Caixa (dinheiro em conta e contas a pagar)
 
 Rode uma vez o arquivo `supabase/caixa.sql` no SQL Editor do Supabase. A aba só aparece pro admin.
+
+## Painel, encalhados e notificações
+
+1. Rode `supabase/novidades.sql` no SQL Editor do Supabase.
+2. Na Vercel (Settings > Environment Variables) adicione `NEXT_PUBLIC_VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`
+   (gere com `npx web-push generate-vapid-keys`) e faça Redeploy.
+3. No app, toque no sino > "Ligar notificações neste aparelho" > "Enviar teste".
+   No iPhone, só funciona com o app instalado na tela de início.

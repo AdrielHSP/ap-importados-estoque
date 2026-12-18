@@ -5,11 +5,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/Auth";
 import { supabase, type LoteResumo, type Movimento, type Perfil, type Produto } from "@/lib/supabase";
-import { brl, dataHora, TIPOS } from "@/lib/formato";
+import { brl, dataHora, semAnuncio, TIPOS } from "@/lib/formato";
 import { liquido, useTaxaML } from "@/lib/dados";
 import { MovimentoForm } from "@/components/MovimentoForm";
 import { ProdutoForm } from "@/components/ProdutoForm";
 import { Foto } from "@/components/Foto";
+import { AvisoSemAnuncio } from "@/components/SemAnuncio";
+import { Calculadora } from "@/components/Calculadora";
 
 type Mov = Movimento & { perfis: Pick<Perfil, "nome"> | null };
 
@@ -93,6 +95,7 @@ export function DetalheProduto() {
         {p.anuncio && (
           <div className="mt-3 text-sm">Anúncio: {/^https?:/.test(p.anuncio) ? <a className="underline" href={p.anuncio} target="_blank" rel="noreferrer">abrir</a> : p.anuncio}</div>
         )}
+        {semAnuncio(p) && <AvisoSemAnuncio p={p} aoSalvar={() => feito("Anúncio salvo ✓")} />}
         {p.obs && <p className="mt-3 whitespace-pre-line text-sm text-[var(--mut)]">{p.obs}</p>}
       </div>
 
@@ -119,6 +122,12 @@ export function DetalheProduto() {
           )}
         </div>
       )}
+
+      <details className="card mt-3">
+        <summary className="cursor-pointer font-semibold">🧮 Calculadora de preço</summary>
+        <Calculadora key={custo ?? "sem-custo"} custoInicial={custo} precoAtual={p.preco_venda}
+          aoUsar={async (preco) => { await supabase.from("produtos").update({ preco_venda: preco }).eq("id", p.id); feito(`Preço atualizado pra ${brl(preco)} ✓`); }} />
+      </details>
 
       <h2 className="titulo-secao">Histórico</h2>
       {movs.length === 0 ? (
