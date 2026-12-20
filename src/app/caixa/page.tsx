@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { supabase, type ContaBanco, type ContaPagar } from "@/lib/supabase";
+import { supabase, type ContaBanco, type ContaPagar, type Gasto } from "@/lib/supabase";
 import { useAuth } from "@/components/Auth";
 import { brl, dataCurta, numero } from "@/lib/formato";
 
@@ -23,6 +23,9 @@ function somaData(d: string, n: number) {
 }
 // Mês em que a conta aparece: o do vencimento (sem vencimento, o mês em que foi lançada)
 const mesDaConta = (c: ContaPagar) => (c.vencimento ?? new Date(c.criado_em).toLocaleDateString("sv-SE")).slice(0, 7);
+
+// Sugestões de categoria (dá pra digitar outra)
+const CATEGORIAS = ["Combustível", "Frete", "Embalagem", "Arremate", "Taxas e tarifas", "Anúncios", "Alimentação", "Pedágio", "Outros"];
 
 const diasAte = (d: string) => Math.round((new Date(d + "T12:00").getTime() - new Date(hoje() + "T12:00").getTime()) / 86400000);
 
@@ -46,15 +49,22 @@ export default function Caixa() {
   const [pagando, setPagando] = useState<string | null>(null);
   const [verPagas, setVerPagas] = useState(false);
   const [mes, setMes] = useState(() => hoje().slice(0, 7));
+  const [aba, setAba] = useState<"pagar" | "gastos">("pagar");
+  const [gastos, setGastos] = useState<Gasto[]>([]);
+  const [novoGasto, setNovoGasto] = useState(false);
+  const [abrindoGasto, setAbrindoGasto] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
-    const [a, b] = await Promise.all([
+    const [a, b, g] = await Promise.all([
       supabase.from("contas_banco").select("*").order("criado_em"),
       supabase.from("contas_pagar").select("*").order("vencimento", { nullsFirst: false }).order("criado_em"),
+      supabase.from("gastos").select("*").order("data", { ascending: false }).order("criado_em", { ascending: false }),
     ]);
     if (a.error) setErro(a.error.message.includes("contas_banco") ? "Falta rodar o arquivo supabase/caixa.sql no Supabase." : a.error.message);
     setContas((a.data as ContaBanco[]) ?? []);
     setPagar((b.data as ContaPagar[]) ?? []);
+    if (g.error && !a.error) setErro(g.error.message.includes("gastos") ? "Falta rodar o arquivo supabase/gastos.sql no Supabase pra usar Gastos." : g.error.message);
+    setGastos((g.data as Gasto[]) ?? []);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -70,6 +80,11 @@ export default function Caixa() {
   const vencidas = pagar.filter((c) => !c.paga && c.vencimento && diasAte(c.vencimento) <= 0);
   const atrasadasAntes = vencidas.filter((c) => mesDaConta(c) < mes && !ehMesAtual);
   const sobra = emConta - aPagar;
+  const gastosMes = gastos.filter((g) => g.data.slice(0, 7) === mes);
+  const totalGastos = gastosMes.reduce((s, g) => s + Number(g.valor), 0);
+  const porCategoria = Object.entries(
+    gastosMes.reduce<Record<string, number>>((m, g) => { const k = g.categoria || "Sem categoria"; m[k] = (m[k] ?? 0) + Number(g.valor); return m; }, {}),
+  ).sort((x, y) => y[1] - x[1]);
 
   async function rodar(p: PromiseLike<{ error: { message: string } | null }>) {
     const { error } = await p;
@@ -96,6 +111,7 @@ export default function Caixa() {
         <div className="mt-3 border-t border-white/20 pt-2 text-sm">
           {sobra >= 0 ? "Sobra depois de pagar as do mês: " : "Falta pra pagar as do mês: "}
           <b className={sobra >= 0 ? "text-[#86efac]" : "text-[#fdba74]"}>{brl(Math.abs(sobra))}</b>
+          <div className="mt-1 opacity-90">Gastos em {MESES[Number(mes.slice(5, 7)) - 1].toLowerCase()}: <b>{brl(totalGastos)}</b></div>
         </div>
       </div>
       {vencidas.length > 0 && (
@@ -136,10 +152,11 @@ export default function Caixa() {
         </ul>
       )}
 
-      {/* Contas a pagar */}
-      <div className="mt-5 flex items-center justify-between">
-        <h2 className="font-semibold">Contas a pagar</h2>
-        <button className="text-sm font-semibold text-[var(--acc-txt)]" onClick={() => setNovaPagar(!novaPagar)}>{novaPagar ? "Cancelar" : "+ Conta a pagar"}</button>
+      {/* Contas a pagar | Gastos */}
+      <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-[var(--borda)]/40 p-1 text-sm font-semibold">
+        {([["pagar", "Contas a pagar"], ["gastos", "Gastos"]] as const).map(([k, rot]) => (
+          <button key={k} className={`rounded-lg py-2 ${aba === k ? "bg-[var(--card)] shadow-sm" : "text-[var(--mut)]"}`} onClick={() => setAba(k)}>{rot}</button>
+        ))}
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
         <button className="chip border border-[var(--borda)] px-3 py-1" aria-label="Mês anterior" onClick={() => setMes(somaMes(mes, -1))}>‹</button>
@@ -148,6 +165,11 @@ export default function Caixa() {
           {!ehMesAtual && <button className="text-xs text-[var(--acc-txt)] underline" onClick={() => setMes(mesAtual)}>Voltar pro mês atual</button>}
         </div>
         <button className="chip border border-[var(--borda)] px-3 py-1" aria-label="Próximo mês" onClick={() => setMes(somaMes(mes, 1))}>›</button>
+      </div>
+      {aba === "pagar" ? (<>
+      <div className="mt-3 flex items-center justify-between">
+        <h2 className="font-semibold">Contas a pagar</h2>
+        <button className="text-sm font-semibold text-[var(--acc-txt)]" onClick={() => setNovaPagar(!novaPagar)}>{novaPagar ? "Cancelar" : "+ Conta a pagar"}</button>
       </div>
       {atrasadasAntes.length > 0 && (
         <p className="mt-2 text-xs text-[var(--bad)]">Tem {atrasadasAntes.length} conta(s) atrasada(s) de meses anteriores. Elas aparecem no mês atual.</p>
@@ -219,7 +241,86 @@ export default function Caixa() {
           )}
         </>
       )}
+      </>) : (<>
+      <div className="mt-3 flex items-center justify-between">
+        <h2 className="font-semibold">Gastos do mês <span className="font-normal text-[var(--mut)]">· {brl(totalGastos)}</span></h2>
+        <button className="text-sm font-semibold text-[var(--acc-txt)]" onClick={() => setNovoGasto(!novoGasto)}>{novoGasto ? "Cancelar" : "+ Gasto"}</button>
+      </div>
+      {novoGasto && (
+        <FormGasto contas={contas ?? []} aoSalvar={async (g) => {
+          if (await rodar(supabase.rpc("lancar_gasto", { p_descricao: g.descricao, p_valor: g.valor, p_data: g.data, p_categoria: g.categoria, p_conta: g.conta, p_obs: g.obs }))) {
+            setNovoGasto(false);
+            setMes(g.data.slice(0, 7));
+          }
+        }} />
+      )}
+      {porCategoria.length > 1 && (
+        <div className="mt-2 flex flex-wrap gap-1 text-xs">
+          {porCategoria.map(([cat, v]) => (
+            <span key={cat} className="chip border border-[var(--borda)] px-2 py-1">{cat}: <b>{brl(v)}</b></span>
+          ))}
+        </div>
+      )}
+      {gastosMes.length === 0 && !novoGasto ? (
+        <div className="card mt-2 text-sm text-[var(--mut)]">Nenhum gasto lançado em {nomeMes(mes).toLowerCase()}. Lança aqui gasolina, embalagem, frete, taxa... o que já saiu do bolso.</div>
+      ) : gastosMes.length > 0 && (
+        <ul className="card mt-2 divide-y divide-[var(--borda)] p-0">
+          {gastosMes.map((g) => (
+            <li key={g.id} className="px-4 py-3">
+              <button className="flex w-full items-start justify-between gap-2 text-left" onClick={() => setAbrindoGasto(abrindoGasto === g.id ? null : g.id)}>
+                <span className="min-w-0">
+                  <span className="block font-medium">{g.descricao}</span>
+                  <span className="text-xs text-[var(--mut)]">
+                    {dataCurta(g.data)}{g.categoria ? ` · ${g.categoria}` : ""}{g.conta_id ? ` · saiu de ${(contas ?? []).find((k) => k.id === g.conta_id)?.nome ?? "conta apagada"}` : ""}
+                  </span>
+                  {g.obs && <span className="block text-xs text-[var(--mut)]">{g.obs}</span>}
+                </span>
+                <span className="shrink-0 font-bold">{brl(Number(g.valor))}</span>
+              </button>
+              {abrindoGasto === g.id && (
+                <div className="mt-2 flex items-center gap-2 rounded-xl bg-[var(--borda)]/40 p-3 text-sm">
+                  <span className="text-[var(--mut)]">{g.conta_id ? "Apagar devolve o valor pra conta." : "Não foi descontado de nenhuma conta."}</span>
+                  <button className="ml-auto text-[var(--bad)] underline" onClick={async () => {
+                    if (confirm(`Apagar o gasto "${g.descricao}"?`) && await rodar(supabase.rpc("apagar_gasto", { p_id: g.id }))) setAbrindoGasto(null);
+                  }}>Apagar</button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      </>)}
     </div>
+  );
+}
+
+type NovoGasto = { descricao: string; valor: number; data: string; categoria: string | null; conta: string | null; obs: string | null };
+
+function FormGasto({ contas, aoSalvar }: { contas: ContaBanco[]; aoSalvar: (g: NovoGasto) => void }) {
+  const [f, setF] = useState({ descricao: "", valor: "", data: hoje(), categoria: "", conta: contas[0]?.id ?? "", obs: "" });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const valor = numero(f.valor);
+  return (
+    <form className="card mt-2 flex flex-col gap-2" onSubmit={(e) => {
+      e.preventDefault();
+      if (!f.descricao.trim() || !valor || valor <= 0) return;
+      aoSalvar({ descricao: f.descricao.trim(), valor, data: f.data || hoje(), categoria: f.categoria.trim() || null, conta: f.conta || null, obs: f.obs.trim() || null });
+    }}>
+      <input className="campo" placeholder="O que foi (ex.: Gasolina retirada Jundiaí)" value={f.descricao} onChange={set("descricao")} required />
+      <div className="grid grid-cols-2 gap-2">
+        <input className="campo" inputMode="decimal" placeholder="Valor R$" value={f.valor} onChange={set("valor")} required />
+        <input className="campo" type="date" value={f.data} onChange={set("data")} aria-label="Data do gasto" required />
+      </div>
+      <input className="campo" list="categorias-gasto" placeholder="Categoria (ex.: Combustível)" value={f.categoria} onChange={set("categoria")} />
+      <datalist id="categorias-gasto">{CATEGORIAS.map((c) => <option key={c} value={c} />)}</datalist>
+      <label className="text-xs text-[var(--mut)]">Saiu de qual conta?</label>
+      <select className="campo" value={f.conta} onChange={set("conta")}>
+        {contas.map((k) => <option key={k.id} value={k.id}>{k.nome} ({brl(Number(k.saldo))}{valor ? ` → ${brl(Number(k.saldo) - valor)}` : ""})</option>)}
+        <option value="">Não descontar de nenhuma</option>
+      </select>
+      <input className="campo" placeholder="Obs. (opcional)" value={f.obs} onChange={set("obs")} />
+      <button className="btn">Salvar gasto</button>
+    </form>
   );
 }
 

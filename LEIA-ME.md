@@ -77,6 +77,8 @@ Lote novo: cole o link da planilha dele em Lotes > Editar > "Planilha do Google"
 
 Rode uma vez o arquivo `supabase/caixa.sql` no SQL Editor do Supabase. A aba só aparece pro admin.
 
+Pra usar **Gastos** (gastos avulsos já pagos, com categoria e total do mês), rode também `supabase/gastos.sql`.
+
 ## Painel, encalhados e notificações
 
 1. Rode `supabase/novidades.sql` no SQL Editor do Supabase.

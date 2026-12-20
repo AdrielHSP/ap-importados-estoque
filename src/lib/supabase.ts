@@ -109,3 +109,14 @@ export type ContaPagar = {
   obs: string | null;
   criado_em: string;
 };
+
+export type Gasto = {
+  id: string;
+  descricao: string;
+  valor: number;
+  data: string;
+  categoria: string | null;
+  conta_id: string | null;
+  obs: string | null;
+  criado_em: string;
+};
