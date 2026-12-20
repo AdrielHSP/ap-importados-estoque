@@ -6,6 +6,24 @@ import { useAuth } from "@/components/Auth";
 import { brl, dataCurta, numero } from "@/lib/formato";
 
 const hoje = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no fuso local
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+// "AAAA-MM" + n meses
+function somaMes(mes: string, n: number) {
+  const [y, m] = mes.split("-").map(Number);
+  const t = y * 12 + (m - 1) + n;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+}
+const nomeMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
+// Mesma data n meses depois; dia 31 vira o último dia do mês quando ele não existe
+function somaData(d: string, n: number) {
+  const mes = somaMes(d.slice(0, 7), n);
+  const [y, m] = mes.split("-").map(Number);
+  const ultimo = new Date(y, m, 0).getDate();
+  return `${mes}-${String(Math.min(Number(d.slice(8, 10)), ultimo)).padStart(2, "0")}`;
+}
+// Mês em que a conta aparece: o do vencimento (sem vencimento, o mês em que foi lançada)
+const mesDaConta = (c: ContaPagar) => (c.vencimento ?? new Date(c.criado_em).toLocaleDateString("sv-SE")).slice(0, 7);
+
 const diasAte = (d: string) => Math.round((new Date(d + "T12:00").getTime() - new Date(hoje() + "T12:00").getTime()) / 86400000);
 
 function prazo(c: ContaPagar) {
@@ -27,6 +45,7 @@ export default function Caixa() {
   const [editando, setEditando] = useState<string | null>(null);
   const [pagando, setPagando] = useState<string | null>(null);
   const [verPagas, setVerPagas] = useState(false);
+  const [mes, setMes] = useState(() => hoje().slice(0, 7));
 
   const carregar = useCallback(async () => {
     const [a, b] = await Promise.all([
@@ -42,10 +61,14 @@ export default function Caixa() {
   if (perfil && perfil.papel !== "admin") return <div className="card">Só o admin vê o caixa.</div>;
 
   const emConta = (contas ?? []).reduce((s, c) => s + Number(c.saldo), 0);
-  const abertas = pagar.filter((c) => !c.paga);
-  const pagas = pagar.filter((c) => c.paga).sort((x, y) => (y.paga_em ?? "").localeCompare(x.paga_em ?? ""));
+  const mesAtual = hoje().slice(0, 7);
+  const ehMesAtual = mes === mesAtual;
+  // No mês atual também entram as atrasadas de meses anteriores e as sem vencimento ainda abertas, pra nada sumir
+  const abertas = pagar.filter((c) => !c.paga && (mesDaConta(c) === mes || (ehMesAtual && (!c.vencimento || mesDaConta(c) < mes))));
+  const pagas = pagar.filter((c) => c.paga && mesDaConta(c) === mes).sort((x, y) => (y.paga_em ?? "").localeCompare(x.paga_em ?? ""));
   const aPagar = abertas.reduce((s, c) => s + Number(c.valor), 0);
-  const vencidas = abertas.filter((c) => c.vencimento && diasAte(c.vencimento) <= 0);
+  const vencidas = pagar.filter((c) => !c.paga && c.vencimento && diasAte(c.vencimento) <= 0);
+  const atrasadasAntes = vencidas.filter((c) => mesDaConta(c) < mes && !ehMesAtual);
   const sobra = emConta - aPagar;
 
   async function rodar(p: PromiseLike<{ error: { message: string } | null }>) {
@@ -66,12 +89,12 @@ export default function Caixa() {
             <div className="mt-1 text-2xl font-bold">{brl(emConta)}</div>
           </div>
           <div>
-            <div className="text-xs opacity-80">Contas a pagar</div>
+            <div className="text-xs opacity-80">A pagar em {MESES[Number(mes.slice(5, 7)) - 1].toLowerCase()}</div>
             <div className="mt-1 text-2xl font-bold">{brl(aPagar)}</div>
           </div>
         </div>
         <div className="mt-3 border-t border-white/20 pt-2 text-sm">
-          {sobra >= 0 ? "Sobra depois de pagar tudo: " : "Falta pra pagar tudo: "}
+          {sobra >= 0 ? "Sobra depois de pagar as do mês: " : "Falta pra pagar as do mês: "}
           <b className={sobra >= 0 ? "text-[#86efac]" : "text-[#fdba74]"}>{brl(Math.abs(sobra))}</b>
         </div>
       </div>
@@ -118,11 +141,28 @@ export default function Caixa() {
         <h2 className="font-semibold">Contas a pagar</h2>
         <button className="text-sm font-semibold text-[var(--acc-txt)]" onClick={() => setNovaPagar(!novaPagar)}>{novaPagar ? "Cancelar" : "+ Conta a pagar"}</button>
       </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <button className="chip border border-[var(--borda)] px-3 py-1" aria-label="Mês anterior" onClick={() => setMes(somaMes(mes, -1))}>‹</button>
+        <div className="text-center">
+          <div className="font-semibold">{nomeMes(mes)}</div>
+          {!ehMesAtual && <button className="text-xs text-[var(--acc-txt)] underline" onClick={() => setMes(mesAtual)}>Voltar pro mês atual</button>}
+        </div>
+        <button className="chip border border-[var(--borda)] px-3 py-1" aria-label="Próximo mês" onClick={() => setMes(somaMes(mes, 1))}>›</button>
+      </div>
+      {atrasadasAntes.length > 0 && (
+        <p className="mt-2 text-xs text-[var(--bad)]">Tem {atrasadasAntes.length} conta(s) atrasada(s) de meses anteriores. Elas aparecem no mês atual.</p>
+      )}
       {novaPagar && (
-        <FormPagar aoSalvar={async (d) => { if (await rodar(supabase.from("contas_pagar").insert(d))) setNovaPagar(false); }} />
+        <FormPagar aoSalvar={async (lista) => {
+          if (await rodar(supabase.from("contas_pagar").insert(lista))) {
+            setNovaPagar(false);
+            const primeira = lista[0]?.vencimento;
+            if (primeira) setMes(primeira.slice(0, 7) < mesAtual ? mesAtual : primeira.slice(0, 7));
+          }
+        }} />
       )}
       {abertas.length === 0 && !novaPagar ? (
-        <div className="card mt-2 text-sm text-[var(--mut)]">Nada pra pagar. 🎉</div>
+        <div className="card mt-2 text-sm text-[var(--mut)]">Nada pra pagar em {nomeMes(mes).toLowerCase()}. 🎉</div>
       ) : abertas.length > 0 && (
         <ul className="card mt-2 divide-y divide-[var(--borda)] p-0">
           {abertas.map((c) => {
@@ -157,7 +197,7 @@ export default function Caixa() {
       {pagas.length > 0 && (
         <>
           <button className="mt-4 text-sm text-[var(--mut)] underline" onClick={() => setVerPagas(!verPagas)}>
-            {verPagas ? "Esconder" : "Ver"} {pagas.length} conta(s) paga(s)
+            {verPagas ? "Esconder" : "Ver"} {pagas.length} conta(s) paga(s) do mês
           </button>
           {verPagas && (
             <ul className="card mt-2 divide-y divide-[var(--borda)] p-0">
@@ -203,21 +243,42 @@ function FormConta({ conta, aoSalvar, aoApagar, aoCancelar }: {
   );
 }
 
-function FormPagar({ aoSalvar }: { aoSalvar: (d: { descricao: string; valor: number; vencimento: string | null; obs: string | null }) => void }) {
-  const [f, setF] = useState({ descricao: "", valor: "", vencimento: "", obs: "" });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+type NovaConta = { descricao: string; valor: number; vencimento: string | null; obs: string | null };
+
+function FormPagar({ aoSalvar }: { aoSalvar: (lista: NovaConta[]) => void }) {
+  const [f, setF] = useState({ descricao: "", valor: "", vencimento: "", obs: "", vezes: "1" });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const vezes = Number(f.vezes);
+  const valor = numero(f.valor);
   return (
     <form className="card mt-2 flex flex-col gap-2" onSubmit={(e) => {
       e.preventDefault();
-      const valor = numero(f.valor);
       if (!f.descricao.trim() || !valor) return;
-      aoSalvar({ descricao: f.descricao.trim(), valor, vencimento: f.vencimento || null, obs: f.obs.trim() || null });
+      const base = { descricao: f.descricao.trim(), valor, obs: f.obs.trim() || null };
+      if (vezes <= 1 || !f.vencimento) return aoSalvar([{ ...base, vencimento: f.vencimento || null }]);
+      aoSalvar(Array.from({ length: vezes }, (_, i) => ({
+        ...base,
+        descricao: `${base.descricao} (${i + 1}/${vezes})`,
+        vencimento: somaData(f.vencimento, i),
+      })));
     }}>
       <input className="campo" placeholder="O que é (ex.: Frete lote 186)" value={f.descricao} onChange={set("descricao")} required />
       <div className="grid grid-cols-2 gap-2">
         <input className="campo" inputMode="decimal" placeholder="Valor R$" value={f.valor} onChange={set("valor")} required />
-        <input className="campo" type="date" value={f.vencimento} onChange={set("vencimento")} aria-label="Vencimento" />
+        <input className="campo" type="date" value={f.vencimento} onChange={set("vencimento")} aria-label="Vencimento" required={vezes > 1} />
       </div>
+      <label className="text-xs text-[var(--mut)]">Repetir todo mês?</label>
+      <select className="campo" value={f.vezes} onChange={set("vezes")}>
+        <option value="1">Não repetir</option>
+        {Array.from({ length: 35 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n} meses</option>)}
+      </select>
+      {vezes > 1 && (
+        <p className="text-xs text-[var(--mut)]">
+          {f.vencimento
+            ? <>Vai criar {vezes} contas{valor ? ` de ${brl(valor)}` : ""}, de {dataCurta(f.vencimento)} até {dataCurta(somaData(f.vencimento, vezes - 1))} (total {valor ? brl(valor * vezes) : "—"}).</>
+            : "Coloca a data do 1º vencimento pra repetir."}
+        </p>
+      )}
       <input className="campo" placeholder="Obs. (opcional)" value={f.obs} onChange={set("obs")} />
       <button className="btn">Salvar</button>
     </form>
